@@ -12,17 +12,17 @@
   <img src="https://img.shields.io/badge/Origin-iOS-000000.svg?style=flat-square&logo=apple" alt="Origin" />
   <img src="https://img.shields.io/badge/Title%20ID-PSVBBD002-ff69b4.svg?style=flat-square" alt="Title ID" />
   <img src="https://img.shields.io/badge/Engine-Gameloft%207CEngine-brightgreen.svg?style=flat-square" alt="Engine" />
-  <img src="https://img.shields.io/badge/Renderer-vitaGL%20%28GLES%201.1%20%2F%202.0%29-orange.svg?style=flat-square" alt="Renderer" />
-  <img src="https://img.shields.io/badge/Status-Untested%20on%20console-lightgrey.svg?style=flat-square" alt="Status" />
+  <img src="https://img.shields.io/badge/Renderer-vitaGL%20%28GLES%201.1%29-orange.svg?style=flat-square" alt="Renderer" />
+  <img src="https://img.shields.io/badge/Status-Playable%20%28beta%20v0.1%29-yellow.svg?style=flat-square" alt="Status" />
 </p>
 
 <p align="center">
-  <a href="#-description">Description</a> •
+  <a href="#-status--playability">Status & Playability</a> •
   <a href="#-features">Features</a> •
+  <a href="#-prerequisites">How to install</a> •
   <a href="#-controls">Controls</a> •
-  <a href="#-installation">Installation</a> •
   <a href="#-known-issues">Known Issues</a> •
-  <a href="#-building-from-source">Build</a> •
+  <a href="#-building-from-source">How to compile</a> •
   <a href="#-credits">Credits</a>
 </p>
 
@@ -30,66 +30,22 @@
 
 ## 📖 Description
 
-**Block Breaker Deluxe 2** is a Gameloft breakout-style game for iOS (IPA `Block Breaker Deluxe 2.ipa`,
-version 1.1.7, MinimumOSVersion 2.2.1). The game is a 32-bit ARMv6 Mach-O executable (`BBD2`), mostly
-Thumb-1 code, built on Gameloft's in-house C++ engine (`7CEngine`, the same family as Block Breaker 3).
-
-This is **not** an Android port: there is no `.so` and no JNI. The iOS executable is loaded on the PS Vita by
-a custom Mach-O loader that maps the segments at `MACHO_SLIDE = 0x98000000`, applies the rebase and bind
-tables produced offline, and runs the game on the Vita's ARM Cortex-A9. Apple frameworks used by the game
-(UIKit, OpenGL ES, OpenAL, AudioQueue, MediaPlayer, Foundation) are replaced by native Vita code, with
-[vitaGL](https://github.com/Rinnegatamante/vitaGL) providing the OpenGL ES backend.
-
-The loader, Objective-C runtime and frameworks are a runtime shared by the iOS ports of this project. The
-master copy lives in [`Asphalt-Audi-RS3-iOS-vita`](https://github.com/MetalSyntax/Asphalt-Audi-RS3-iOS-vita)
-and is synced into this repository with `tools/sync_runtime.sh`. The game-specific settings are in
-`source/port_config.h` and `source/patch.c`.
+An unofficial, native **iOS-to-PS Vita wrapper port** of *Block Breaker Deluxe 2* (iOS v1.1.7, MinimumOSVersion 2.2.1, originally developed and published by **Gameloft** on their in-house `7CEngine`). There is no Android `.so` and no JNI here: this port ships its own **Mach-O loader** and **Objective-C runtime** that map the official armv6/Thumb-1 iOS executable (`BBD2`, from the 1.1.7 IPA) into PS Vita RAM at `0x98000000`, apply offline rebase and import tables, and replace the Apple frameworks it uses (Foundation, UIKit, OpenGL ES, OpenAL, CoreAudio/AudioToolbox, MediaPlayer) with native implementations on top of [**vitaGL**](https://github.com/Rinnegatamante/vitaGL), **OpenAL**, and the Vita system libraries.
 
 ---
 
 ## 🎮 Status & Playability
 
-**Status: Untested on console (v01.00 build)**
+**Status: Playable (beta v0.1)**
 
-The port has been built (`psvita-toolkit build --preset debug` → `build/bbdeluxe2.vpk`) and its data staged,
-but no run on a real PS Vita has been recorded yet. The first console boot is the next gate.
+On physical PS Vita hardware (`logs/bbdeluxe2_006.log`), the game boots through `UIApplicationMain` → `BBD2App`, renders the title screen and world map, enters active brick-breaking gameplay, completes a level, and returns to the menus cleanly (2,030+ frames presented, 108,646 draw calls). Background music via AudioQueue is still unimplemented in this build.
 
-- [ ] **Loader & boot**: Mach-O loading, rebase/bind tables and `UIApplicationMain` → `BBD2App` delegate. *Pending console run.*
-- [ ] **Graphics**: first frame through vitaGL. *Pending console run.*
-- [ ] **Input**: touch paddle, tilt (accelerometer) and `controls.txt` buttons. *Pending console run.*
-- [ ] **Audio / video**: SFX (OpenAL), music (`.ogg`), intro video. *Pending console run.*
-- [ ] **Saves, language and stability**: *Pending console run.*
-
-### Development Log
-
-#### 2026-11-24 — Initialization and runtime (offline work complete, console testing pending)
-
-- `psvita-toolkit init --ipa "IPA/Block Breaker Deluxe 2.ipa" --name "Block Breaker Deluxe 2" --titleid PSVBBD002 --slug bbdeluxe2 --vita-ip 192.168.3.15` (scaffold commit).
-- Binary `BBD2`: armv6, mostly **Thumb-1** (1145 Thumb functions, 1773 symbols), non-PIC, cryptid 0. MinimumOSVersion 2.2.1.
-- Engine: Gameloft in-house C++ (2009, same family as Block Breaker 3; `7CEngine`, files `plate.3ds`, packs `s*`, `sba*`, `slevel*`). ObjC: `BBD2App` (delegate), `EAGLView`, IGP/Reachability.
-- Boot: no MainWindow nib: `UIApplicationMain` with delegate class `BBD2App` creating its own `UIWindow` + `EAGLView`.
-- Shared iOS runtime synced from the master `Asphalt-Audi-RS3-iOS-vita` (`tools/sync_runtime.sh`); the boilerplate copied by the toolkit is not used.
-- `tools/ios_prep.py` → `rebase.bin` **3325** words, `binds.bin` **354** slots / 251 symbols. Mode: classic without relocs (heuristic + structural). `__text` coverage 154.3%; 625 candidates rejected (`DUDA` in `report.txt`).
-- Import coverage: every import resolves to an implementation, an auto-generated empty class, a synthesized NSString constant, or an `unimpl` stub that logs itself.
-- Audio: SFX through OpenAL (`alGenBuffers/alGenSources`); music `media/BGM/*.m4a` via AudioFile/AudioQueue (converted to `.ogg` by `stage_data.sh`).
-- Video: `MPMoviePlayerController` imported (Gameloft logo/intro if present) → `movie.c`.
-- Controls: touch (paddle drag) + `UIAccelerometer` (tilt mode) → left stick (`PORT_ACCEL_FROM_STICK`); `controls.txt` for buttons.
-- Drawable rotation: 0 (portrait, like Block Breaker 3; Info.plist has no orientation). `PORT_2D 1` enables the pixel filter.
-- Build OK: `psvita-toolkit build --preset debug` → `build/bbdeluxe2.vpk`.
-- Data: `tools/stage_data.sh` → `ux0_data/bbdeluxe2/`.
-
-#### Next: console checklist
-
-1. Install `build/bbdeluxe2.vpk`.
-2. `python3 -I tools/deploy_data.py` (uploads `ux0_data/bbdeluxe2/` → `ux0:data/bbdeluxe2/`).
-3. Requirements: `kubridge.skprx` in `ur0:tai/config.txt` and `libshacccg.suprx`.
-4. If it closes or stays black: `python3 -I tools/deploy_data.py --logs` and read `logs/bbdeluxe2_NNN.log` (+ `.psp2dmp`).
-5. Rotation / filter / screen: SELECT + START menu. Buttons: `ux0:data/bbdeluxe2/controls.txt` over FTP.
-
-#### Known risks
-
-- Thumb-1 code base: literal-pool classification in `ios_prep.py` was validated mainly on ARM binaries; check the first crashes against `report.txt` (`DUDA`).
-- Portrait game on a landscape screen: centered 320x480 image; consider Block Breaker 3's presentation options.
+- [x] **Mach-O loader & ObjC runtime**: maps `BBD2` (`0x00001000`–`0x00062000` → `0x98001000`, `TEXT 0x59000` bytes, entry `0x00002000`, `main()` at `0x00049E71`) with `3,390` rebase words, `354` bind slots, `16` CFStrings, and `5` game Objective-C classes (`86` classes total). *Verified on console.*
+- [x] **Graphics**: OpenGL ES 1.1 → **vitaGL** (`SOFTFP_ABI=1`). Renders a 320×480 portrait framebuffer (`PORT_ROTATION=0`, `PORT_2D=1`) scaled to 960×544 with sharp bilinear filtering (`320x480 x2`) and side bars by default; full-screen stretch, pixel/bilinear filters, MSAA, and rotation are available in the Select + Start options menu. *Verified on console.*
+- [x] **Touch & Controls**: front touchscreen input works in menus, map navigation, and paddle control (`EAGLView` touch events confirmed in `logs/bbdeluxe2_006.log`); `controls.txt` button bindings and `UIAccelerometer` left-stick tilt (`PORT_ACCEL_FROM_STICK=1`) are wired up. *Touchscreen verified on console.*
+- [x] **Saves**: `ux0:data/bbdeluxe2/Documents/BBD2.sav` reads and writes cleanly after patching the unaligned `LDM`/`STM` loops in `SaveWrite` (`0x1519E`) and `SaveRead` (`0x15526`) via `source/patch.c`. *Verified on console.*
+- [x] **Performance**: runs at ~30 fps in gameplay (`26.5`–`30.4 fps`, `32.9`–`37.7 ms/frame` in `logs/bbdeluxe2_006.log`) with Vita clocks set to `444 / 222 / 222 / 166 MHz` (`-O3` build); drops briefly (`4.6`–`7.4 fps`) during pack/texture loading. *Verified on console.*
+- [ ] **Audio**: OpenAL initializes and loads `.wav` SFX/VFX (`media/SFX/*.wav`, `media/VFX/*.wav`), and `AudioFile` decodes converted `.ogg` BGM tracks (`44100 Hz`, stereo), but `_AudioQueueStart` and `_AudioQueueStop` are unimplemented in v0.1 (`unimpl` in `logs/bbdeluxe2_006.log`), so background music does not play.
 
 ---
 
@@ -97,161 +53,158 @@ but no run on a real PS Vita has been recorded yet. The first console boot is th
 
 | Feature | Status | Notes |
 | :--- | :---: | :--- |
-| Boots to gameplay | 🧪 | Boot path implemented (`UIApplicationMain` → `BBD2App`); not yet run on console |
-| Graphics / renderer | 🧪 | vitaGL GLES 1.1/2.0 pipeline, portrait image centered at 320x480 |
-| Audio & music | 🧪 | SFX via OpenAL, music via AudioFile/AudioQueue as `.ogg` |
-| Video / cutscenes | 🧪 | `MPMoviePlayerController` mapped to `movie.c`; intro plays if present |
-| Physical buttons | 🧪 | Mapped through `controls.txt` (see [Controls](#-controls)) |
-| Analog sticks / camera | 🧪 | Left stick = tilt (accelerometer) when `PORT_ACCEL_FROM_STICK` is set |
-| Touch screen | 🧪 | Paddle drag mapped to iOS touch events |
-| Button remapping / port menu | 🧪 | SELECT + START menu (rotation, pixel filter, screen options) |
-| Save data | 🧪 | Mapped to `Documents/` under `ux0:data/bbdeluxe2/`; not yet verified on console |
+| Boots to gameplay | ✅ | Title screen, world map, active level gameplay, and level completion verified on console |
+| Graphics / renderer | ✅ | vitaGL GLES 1.1, 320×480 portrait scaled to 960×544 (`sharp` bilinear by default) |
+| Sound effects (SFX/VFX) | 🧪 | OpenAL initialized and loads `media/SFX/*.wav` and `media/VFX/*.wav`; playback not separately confirmed |
+| Background music (BGM) | ❌ | `AudioFile` opens converted `.ogg` tracks, but `_AudioQueueStart` / `_AudioQueueStop` are unimplemented |
+| Touch screen | ✅ | Front touchscreen verified across menus, map, and gameplay |
+| Physical buttons & stick | 🧪 | `controls.txt` maps Left Stick, Cross, Circle, and Start; not separately confirmed on console |
+| Options / remapping menu | 🧪 | Select + Start menu (`options.c`) saves `options.txt` and `controls.txt`; not separately confirmed |
+| Save data | ✅ | Reads and writes `ux0:data/bbdeluxe2/Documents/BBD2.sav` without crashing |
+| Performance | ✅ | ~30 fps (`26.5`–`30.4 fps`) in gameplay on physical hardware |
 | Native trophies | ❌ | Not implemented |
-| Languages | ❔ <!-- TODO: verify --> | Not yet tested (planned as part of console Phase 7) |
-| Performance | ❔ <!-- TODO: verify --> | Not measured yet |
-| Online / IAP / ads | ❔ <!-- TODO: verify --> | Reachability/IGP present in the binary; behavior not yet verified |
-| PS TV | 🧪 | Same target as Vita per the description; not separately verified |
+| Online / IGP / Reachability | ➖ | `SCNetworkReachability` is stubbed offline (`source/foundation.c`) |
+| PS TV | 🧪 | Targeted by the build; not separately tested on PS TV hardware |
 
-Legend: `✅ Working (verified on console) · 🧪 Implemented, not yet verified on console · 🟡 Partial · ❌ Not working · ➖ Not applicable · ❔ Not documented yet`
-
----
-
-## 🎯 Controls
-
-Coordinates in `tools/controls.example.txt` refer to the 480x320 landscape layout of the on-screen controls.
-Buttons are remapped at runtime with **SELECT + START**, or edited by hand in `ux0:data/bbdeluxe2/controls.txt`.
-
-| Vita input | Action |
-| :--- | :--- |
-| Right trigger (R) / Circle | Gas (right pedal) |
-| Left trigger (L) / Square | Brake (left pedal) |
-| Cross | Nitro |
-| Start | Pause |
-| Touch screen | Paddle drag |
-| Tilt (left stick / D-Pad left-right, accelerometer) | Tilt control |
-
----
-
-## 📋 Prerequisites
-
-To run this port on your PS Vita or PS TV, you will need:
-
-1. A PS Vita / PS TV console running Custom Firmware (**HENkaku** or **Enso**).
-2. [**kubridge**](https://github.com/TheOfficialFloW/kubridge/releases) installed as a kernel plugin
-   (`ur0:tai/config.txt` under `*KERNEL`).
-3. [**libshacccg.suprx**](https://github.com/Rinnegatamante/ShaRKBR33D/releases/latest) installed in `ur0:data/`.
-4. A legally obtained, decrypted copy of **Block Breaker Deluxe 2** for iOS (`cryptid 0`).
-
----
-
-## 📦 Installation
-
-1. Install `build/bbdeluxe2.vpk` on your console using **VitaShell**.
-2. Stage the game data on your PC with `tools/stage_data.sh` (creates `ux0_data/bbdeluxe2/`).
-3. Upload the data with `python3 -I tools/deploy_data.py` (FTP, VitaShell server, default IP `192.168.3.15`)
-   or copy `ux0_data/bbdeluxe2/` to `ux0:data/bbdeluxe2/` manually.
-4. Launch the game from the LiveArea.
-
-### Target Console Directory Layout (`ux0:data/bbdeluxe2/`)
-
-```text
-ux0:data/bbdeluxe2/
-  BBD2.app/        Extracted iOS game bundle (.png, .ogg, plist assets)
-  rebase.bin       Rebase relocation table generated by tools/ios_prep.py
-  binds.bin        Import bind table generated by tools/ios_prep.py
-  controls.txt     Button bindings (edited with SELECT + START or by hand)
-  saves/           Game save directory (mapped to the iOS Documents/ folder)
-  logs/            Runtime execution logs (bbdeluxe2_NNN.log, log_001.log .. log_999.log)
-```
-
----
-
-## 🐛 Known Issues
-
-- **Not yet run on a PS Vita**: the first console boot (log reaches the delegate) is still pending.
-- **Thumb-1 literal pools**: the classification in `tools/ios_prep.py` was validated mainly on ARM binaries;
-  first crashes should be checked against `report.txt` (`DUDA` entries).
-- **Portrait game on a landscape screen**: the image is centered at 320x480 on the 960x544 screen.
-- **Crash dumps and logs**: the system writes `.psp2dmp` crash dumps to `ux0:data/`; the game writes logs to
-  `ux0:data/bbdeluxe2/logs/`. Pull them with `python3 -I tools/deploy_data.py --logs`.
-- **Crash triage**: a program counter at or above `0x98000000` points into game code at `PC - 0x98000000`
-  (`otool -tV ux0_data/bbdeluxe2/BBD2.app/BBD2` or the decompiled dump). A data abort at an address below
-  `0x02000000` means a pointer was not rebased.
-
----
-
-## 🔨 Building from Source
-
-### Build Prerequisites
-
-- [**VitaSDK**](https://vitasdk.org) (`$VITASDK`) with `kubridge`, `vitashark` and `pthread`.
-- CMake 3.14+ and Make.
-- The decrypted iOS IPA, kept locally (never committed; `decompiled/` and `binds.bin` are in `.gitignore`).
-- vitaGL is **vendored** in `vendor/vitaGL` and built with `SOFTFP_ABI=1` (`CMakeLists.txt`). Do not use
-  VitaSDK's prebuilt `libvitaGL.a`.
-
-### Build Commands
-
-```bash
-# Initialize a new iOS port directly from an IPA file (command used for this port):
-psvita-toolkit init --ipa /path/to/game.ipa
-
-# Validate LiveArea assets:
-psvita-toolkit livearea validate
-
-# Build vitaGL with SoftFP ABI support:
-cd vendor/vitaGL && ./build_vitagl.sh
-
-# Configure and compile the VPK:
-cmake -B build
-cmake --build build
-```
-
-This produces `build/bbdeluxe2.vpk`. Day-to-day build and deploy use **psvita-port-toolkit**
-(`psvita-toolkit build --preset debug`).
-
-### Technical Notes: iOS on PS Vita ABI Rules
-
-1. **`r9` as a scratch register**: in Apple's Darwin ARMv6/v7 ABI, `r9` is a scratch register; in the AAPCS
-   (VitaSDK/newlib) it is callee-saved or reserved. The loader is compiled with `-ffixed-r9`, and every
-   transfer into the game binary goes through `call_guest` / `call_guest6` in `source/asm.S`.
-2. **SoftFP calling convention**: iOS 32-bit binaries pass floats in integer registers (`r0..r3`), so
-   `vitaGL` must be compiled with `SOFTFP_ABI=1`.
-3. **4-byte stack alignment**: iOS code enforces 4-byte alignment, while newlib (`printf`, `malloc`, math)
-   expects 8-byte AAPCS alignment. C callbacks from the game enter through `ml_align_call`.
-4. **FairPlay DRM**: the Mach-O executable must be fully decrypted (`cryptid = 0`). Binaries dumped from an
-   encrypted package crash with a Data Abort when loaded.
-
----
-
-## 📁 Project Structure
-
-- `source/`: loader and runtime — `macho.c` (Mach-O loader), `asm.S` (guest call glue, `ml_align_call`),
-  `objc.c` (Objective-C dispatch), `foundation.c`, `uikit.c`, `gles.c` (GLES → vitaGL, virtual FBO),
-  `openal.c`, `audio.c`, `coreaudio.c`, `movie.c`, `input.c`, `darwin.c` / `darwin_printf.c`, `cgbi.c`
-  (CgBI PNG decoder), `ios5.c`, `options.c` (SELECT + START menu), `log.c`.
-- `source/port_config.h` and `source/patch.c`: per-game settings and hooks.
-- `tools/`: `ios_prep.py` (Mach-O analysis → `rebase.bin` + `binds.bin`), `macho_prep.py`, `annotate.py`
-  (disassembly), `cgbi_check.py`, `printf_check.py`, `stage_data.sh`, `deploy_data.py` (FTP), `sync_runtime.sh`,
-  `controls.example.txt`.
-- `vendor/vitaGL/`: vitaGL built from source (softfp).
-- `decompiled/`: local Mach-O dumps (frameworks, ObjC classes, symbols, imports); not committed.
-- `docs/macho_report.txt`: Mach-O report.
-- `extras/livearea/`: LiveArea assets — `icon0.png` (128x128), `pic0.png` (960x544), `startup.png`
-  (280x158), `bg0.png` (840x500), `template.xml`. They are copied into `sce_sys/` by `vita_create_vpk`.
-- `PORTING_PLAN.md`: living plan — phases, crash triage and known risks.
-- `port_progress.md`: development log.
+Legend: `✅ Working (verified on console) · 🧪 Implemented, not yet verified on console · 🟡 Partial · ❌ Not working · ➖ Not applicable`
 
 ---
 
 ## 📜 Disclaimer
 
-**Block Breaker Deluxe 2** is a trademark of Gameloft. The work presented in this repository is not "official"
-or produced or sanctioned by Gameloft or any other trademark owner mentioned in this repository.
+**Block Breaker Deluxe 2** is a registered trademark of **Gameloft**. The work presented in this repository is unofficial and is not produced, endorsed, or sanctioned by Gameloft or any affiliated entities.
 
-This software does not contain the original code, executables, assets, or other non-redistributable parts of
-the original game product. The authors of this work do not promote or condone piracy in any way. To launch and
-play the game on their PS Vita device, users must possess their own legally obtained copy of the game.
+This software does NOT contain original game code, binaries, copyrighted graphics, or game assets. The authors do not promote or condone piracy in any way. To play, you must provide your own legally obtained, **decrypted** copy of the iOS `.ipa`.
+
+---
+
+## 📋 Prerequisites
+
+1. **CFW & Plugins**: PS Vita on Custom Firmware (**Enso 3.60 / 3.65** recommended) with [**kubridge**](https://github.com/bythos14/kubridge) under `*KERNEL` in `ur0:tai/config.txt`:
+   ```ini
+   *KERNEL
+   ur0:tai/kubridge.skprx
+   ```
+2. **Shader Compiler**: `libshacccg.suprx` must be in `ur0:data/` (extract it with [**ShaRKBR33D**](https://github.com/Rinnegatamante/ShaRKBR33D/releases/latest)).
+3. **Game Files**: a decrypted **Block Breaker Deluxe 2 v1.1.7** iOS `.ipa` (`cryptid 0`). Open it as a ZIP, extract `Payload/BBD2.app/`, and run `tools/stage_data.sh` on a PC (see [Building from Source](#-building-from-source)): it generates `rebase.bin` and `binds.bin` from `BBD2`, stages `controls.txt`, and converts `media/BGM/*.m4a` music to `.ogg` (requires `ffmpeg`).
+
+---
+
+## 📦 Installation
+
+1. **Copy to the Vita** (`ux0:data/bbdeluxe2/`):
+   ```text
+   ux0:data/bbdeluxe2/
+   ├── game_app/      <- Payload/BBD2.app/ contents (BBD2 executable, packs, converted .ogg music)
+   ├── rebase.bin     <- Rebase table generated by tools/ios_prep.py
+   ├── binds.bin      <- Import table generated by tools/ios_prep.py
+   ├── nibs/          <- Created by stage_data.sh (empty; BBD2 creates its window in code)
+   ├── controls.txt   <- Button -> touch mapping, editable without recompiling
+   ├── options.txt    <- Created automatically by the Select + Start options menu
+   ├── Documents/     <- Created automatically — your save games (Documents/BBD2.sav)
+   └── logs/          <- Created automatically — bbdeluxe2_NNN.log, one per run
+   ```
+2. **Install VPK**: install `bbdeluxe2.vpk` (Title ID `PSVBBD002`, version `01.00`) with VitaShell.
+
+---
+
+## 🎯 Controls
+
+Physical buttons are translated into touches at the coordinates in `ux0:data/bbdeluxe2/controls.txt` (320×480 portrait layout, origin top-left). Edit it over FTP or remap bindings from the **Select + Start** menu.
+
+| Input | Action | Status |
+| :---: | :--- | :---: |
+| **Front Touchscreen** | Menu navigation and paddle drag | ✅ Working |
+| **Left Stick / D-Pad** | Virtual touch pad at `(160, 420)`, radius `140` (`STICK 160 420 140`) / tilt (`UIAccelerometer`) | 🧪 Not confirmed |
+| **Cross (✖)** | Touch at `(160, 420)` — Launch / Fire | 🧪 Not confirmed |
+| **Circle (●)** | Touch at `(160, 420)` — Action (alt) | 🧪 Not confirmed |
+| **Start** | Touch at `(308, 31)` — Pause | 🧪 Not confirmed |
+| **Select + Start** | Opens video options & button remapping menu (`options.c`) | 🧪 Not confirmed |
+
+> [!TIP]
+> Up to 8 button bindings can be configured in `controls.txt` (`CROSS`, `CIRCLE`, `SQUARE`, `TRIANGLE`, `LTRIGGER`, `RTRIGGER`, `START`, `SELECT`, `UP`, `DOWN`, `LEFT`, `RIGHT`, and rear touch quadrants `REAR_TL`, `REAR_TR`, `REAR_BL`, `REAR_BR`).
+
+### Options Menu (Select + Start)
+
+Hold **Select + Start** in game to open the options panel (`options.c`). **Up/Down** moves between rows, **Left/Right** or **Cross** changes the value, **Circle** or **Start** saves to `ux0:data/bbdeluxe2/options.txt` and closes.
+
+| Row | Values | Notes |
+| :--- | :--- | :--- |
+| **Screen size** | ORIGINAL ASPECT · FULL SCREEN | Default: original aspect (side bars on 960×544). Full screen stretches to 960×544. |
+| **Screen filter** | BILINEAR (SMOOTH) · SHARP BILINEAR · PIXEL (NEAREST) | Default: `sharp` (`PORT_2D=1` enables `pixel`). |
+| **Anti-aliasing (MSAA)** | OFF · 2X · 4X | Applies after restarting the game. |
+| **Rotation** | NONE · LANDSCAPE RIGHT · LANDSCAPE LEFT | Default: `0` (NONE, portrait). |
+| **On-screen buttons** | HIDDEN (STILL WORK) · SHOWN | Stored as `hud=0\|1`. |
+| **Steering (stick/d-pad)** | TILT + TOUCH SIDES · TILT ONLY · TOUCH SIDES ONLY | Stored as `steer=0\|1\|2`. |
+| **iPhone profile** | IPHONE 2G · 3G · IPOD 2G · IPHONE 3GS · IPOD 3G | Default: `iPhone2,1`; applies after restart. |
+
+---
+
+## 🖥️ Display Modes & Limitations
+
+| Mode | How to hold the console | Image | Borders |
+| :--- | :--- | :--- | :--- |
+| **Original Aspect (Default)** | Normal landscape | 320×480 portrait image scaled to **362×544** | Left and right black side bars on the 960×544 screen |
+| **Full Screen (`stretch=1`)** | Normal landscape | Stretched to **960×544** | None (distorts portrait 2:3 aspect ratio) |
+| **Landscape Left / Right (`rotation=1\|2`)** | Rotated 90° | Rotated 480×320 logical area (`816×544` aspect-preserved or `960×544` stretched) | Side bars in Original Aspect |
+
+---
+
+## 🐛 Known Issues
+
+- **Background music silent**: `_AudioQueueStart` and `_AudioQueueStop` are unimplemented in v0.1 (`unimpl` logged in `logs/bbdeluxe2_006.log`), so `media/BGM/*.ogg` tracks do not play yet.
+- **Inputs & audio playback partially unconfirmed**: touchscreen, saves, and 30 fps gameplay are verified in `logs/bbdeluxe2_006.log`, while `controls.txt` physical buttons, left-stick tilt, Select + Start menu interaction, and OpenAL SFX output have not yet been separately confirmed in a console test report.
+- **Portrait layout**: the original game renders a 320×480 portrait frame, leaving black side bars on the Vita's 960×544 screen unless stretched.
+- **Online features disabled**: `SCNetworkReachability` is stubbed offline (`source/foundation.c`), so online/IGP features are bypassed by design.
+- **Logs & crash dumps**: runtime logs are written to `ux0:data/bbdeluxe2/logs/bbdeluxe2_NNN.log`; system crash dumps (`.psp2dmp`) are written to `ux0:data/` (not inside the game folder).
+
+---
+
+## 🔨 Building from Source
+
+### Prerequisites
+
+- [**VitaSDK**](https://vitasdk.org/) (`$VITASDK`, softfp) with `vitashark`, `openal`, `vorbisfile`, `vorbis`, `ogg`, `freetype`, `png16`, `zlib`, `bz2`, `mathneon`, and `kubridge`. `vitaGL` is vendored in `vendor/vitaGL/` and built automatically by `CMakeLists.txt` with `SOFTFP_ABI=1`.
+- CMake 3.14+, Make, Python 3 (for the tools), and `ffmpeg` (for `.m4a` → `.ogg` conversion).
+- A decrypted `Payload/BBD2.app` folder, linked as `game_app` in the repository root (never committed).
+
+### Compilation Commands
+
+```bash
+git clone https://github.com/MetalSyntax/Block-Breaker-Deluxe-2-iOS-vita.git
+cd Block-Breaker-Deluxe-2-iOS-vita
+ln -s /path/to/Payload/BBD2.app game_app
+
+# Stage console data into ux0_data/bbdeluxe2/
+# (copies the bundle, generates rebase.bin & binds.bin, converts music to .ogg)
+tools/stage_data.sh
+
+# Build eboot.bin / bbdeluxe2.vpk
+export VITASDK=$HOME/vitasdk
+cmake -S . -B build
+cmake --build build
+```
+
+You can also use `psvita-toolkit build --preset debug` for day-to-day builds (`CMakeLists.txt` keeps `-O3 -g` enabled in Debug so the Mach-O/ObjC runtime runs at full speed).
+
+### Deploy & Debug
+
+```bash
+python3 -I tools/deploy_data.py          # upload ux0_data/bbdeluxe2/ via VitaShell FTP
+python3 -I tools/deploy_data.py --logs   # fetch logs and .psp2dmp crash dumps into ./logs/
+```
+
+A crash PC `>= 0x98000000` maps to `PC - 0x98000000` in the `BBD2` Mach-O executable and can be inspected with `python3 -I tools/annotate.py ux0_data/bbdeluxe2/game_app/BBD2 <symbol>` or `otool -tV`. A data abort below `0x02000000` indicates a missing rebase (check `ux0_data/bbdeluxe2/report.txt`). Architecture and progress notes: [`PORTING_PLAN.md`](PORTING_PLAN.md).
+
+---
+
+## 📁 Project Structure
+
+- `source/`: Mach-O loader (`macho.c`), ARM/Thumb call glue (`asm.S`), Objective-C & UIKit runtime (`objc.c`, `foundation.c`, `uikit.c`), vitaGL renderer (`gles.c`), audio/video (`openal.c`, `audio.c`, `coreaudio.c`, `movie.c`), input & options (`input.c`, `options.c`), `BBD2` settings & hooks (`port_config.h`, `patch.c`).
+- `tools/`: `stage_data.sh`, `ios_prep.py` (Mach-O analysis → `rebase.bin` + `binds.bin`), `deploy_data.py` (FTP upload / log fetch), `annotate.py`, `macho_prep.py`, `nib_prep.py`, `sync_runtime.sh`.
+- `vendor/vitaGL/`: vendored vitaGL built from source (`SOFTFP_ABI=1`).
+- `extras/livearea/`: LiveArea assets (`icon0.png`, `pic0.png`, `bg0.png`, `startup.png`, `template.xml`).
+- `PORTING_PLAN.md`: architecture and phase checklist. `port_progress.md`: development notes.
 
 ---
 
@@ -267,25 +220,21 @@ This project is **free** and will stay free. If you enjoy it, a tip from **$1** 
 - **PayPal:** [paypal.me/MetalSyntax](https://paypal.me/MetalSyntax)
 - **Bitcoin (BTC):** `133HdCsaWxdjTfmwpgGVykByhNBV338uRc`
 
-**Ko-fi supporters get:**
-- **Early access** to new ports before their public release (test builds of upcoming projects).
-- **Data preparation scripts and step-by-step guides** to set up your own game files for each new port.
-- A say in which games I port next.
-
 > Game files are never distributed. You always need your own legally obtained copy of the game.
 
 ---
 
 ## 👥 Credits
 
-- **Gameloft**: Original developers of Block Breaker Deluxe 2 and the `7CEngine` engine family.
-- **Rinnegatamante**: For [`vitaGL`](https://github.com/Rinnegatamante/vitaGL), [`soloader-boilerplate`](https://github.com/Rinnegatamante/soloader-boilerplate) and continued support to the PS Vita porting scene.
-- **TheFloW**: For `kubridge` and foundational techniques for loading executables on PS Vita.
-- **Inotia 2 port** ([`Inotia2-vita`](https://github.com/MetalSyntax/Inotia2-vita)): the Mach-O loader architecture this port builds on.
-- **Vita Community**: To all developers and enthusiasts in the PS Vita homebrew community.
+- **Block Breaker Deluxe 2** is intellectual property of **Gameloft**, built on their `7CEngine`.
+- **vitaGL** graphics library by [Rinnegatamante](https://github.com/Rinnegatamante/vitaGL).
+- **kubridge** plugin by [Bythos](https://github.com/bythos14/kubridge).
+- **OpenAL**, **libvorbis** / **libogg**, **FreeType**, **libpng**, **zlib**, and **bzip2** projects.
+- **iOS Mach-O loader** based on [`ios-loader-boilerplate`](https://github.com/MetalSyntax/ios-loader-boilerplate) and [`Inotia2-vita`](https://github.com/MetalSyntax/Inotia2-vita), with shared runtime components from [`Asphalt-Audi-RS3-iOS-vita`](https://github.com/MetalSyntax/Asphalt-Audi-RS3-iOS-vita) and [`PES-2011-iOS-vita`](https://github.com/MetalSyntax/PES-2011-iOS-vita).
+- Special thanks to the PS Vita homebrew and porting community.
 
 ---
 
 ## 📄 License
 
-No `LICENSE` file is present in this repository. <!-- TODO: add a LICENSE file and state the loader license. -->
+No `LICENSE` file is currently included in this repository. The shared Mach-O loader base originates from MIT-licensed iOS loader work; original game binaries and assets are never distributed with this project.

@@ -89,8 +89,21 @@ static void *vbo_data(GLuint id) {
             return vbo_copy[i].data;
     return NULL;
 }
+static GLuint bound_buffer_for(GLenum target) {
+    if (target == GL_ARRAY_BUFFER)
+        return bound_array_buffer;
+    if (target == GL_ELEMENT_ARRAY_BUFFER)
+        return bound_element_buffer;
+    return 0;
+}
 static void g_glBufferData(GLenum target, GLsizeiptr size, const void *data, GLenum usage) {
-    GLuint id = target == GL_ARRAY_BUFFER ? bound_array_buffer : bound_element_buffer;
+    GLuint id = bound_buffer_for(target);
+    if (!id || size <= 0) {
+        static int warn;
+        if (!id && warn++ < 10)
+            l_info("glBufferData(0x%X, %ld): sin VBO ligado, ignorado", target, (long)size);
+        return;
+    }
     int free_slot = -1;
     for (int i = 0; i < MAX_VBO; i++) {
         if (vbo_copy[i].id == id) {
@@ -100,40 +113,72 @@ static void g_glBufferData(GLenum target, GLsizeiptr size, const void *data, GLe
         if (free_slot < 0 && !vbo_copy[i].id)
             free_slot = i;
     }
-    if (gles_api == 1 && free_slot >= 0 && id) { // GLES2: sin GL_FIXED ni paleta, la copia solo gastaría RAM
-        vbo_copy[free_slot].id = id;
-        vbo_copy[free_slot].data = realloc(vbo_copy[free_slot].data, size);
-        vbo_copy[free_slot].size = size;
-        if (data)
-            memcpy(vbo_copy[free_slot].data, data, size);
+    if (gles_api == 1 && free_slot >= 0) { // GLES2: sin GL_FIXED ni paleta, la copia solo gastaría RAM
+        void *nb = realloc(vbo_copy[free_slot].data, (size_t)size);
+        if (nb) {
+            vbo_copy[free_slot].id = id;
+            vbo_copy[free_slot].data = nb;
+            vbo_copy[free_slot].size = (int)size;
+            if (data)
+                memcpy(nb, data, (size_t)size);
+        }
     }
     PROF(P_BUF, glBufferData(target, size, data, usage));
     prof_bytes += size;
 }
 static void g_glBufferSubData(GLenum target, GLintptr off, GLsizeiptr size, const void *data) {
-    GLuint id = target == GL_ARRAY_BUFFER ? bound_array_buffer : bound_element_buffer;
+    GLuint id = bound_buffer_for(target);
+    if (!id || off < 0 || size <= 0 || !data)
+        return;
     for (int i = 0; i < MAX_VBO; i++)
-        if (vbo_copy[i].id == id && off + size <= vbo_copy[i].size)
-            memcpy((uint8_t *)vbo_copy[i].data + off, data, size);
+        if (vbo_copy[i].id == id && vbo_copy[i].data && off + size <= vbo_copy[i].size)
+            memcpy((uint8_t *)vbo_copy[i].data + off, data, (size_t)size);
     PROF(P_BUF, glBufferSubData(target, off, size, data));
     prof_bytes += size;
 }
 static void g_glBindBuffer(GLenum target, GLuint id) {
     if (target == GL_ARRAY_BUFFER)
         bound_array_buffer = id;
-    else
+    else if (target == GL_ELEMENT_ARRAY_BUFFER)
         bound_element_buffer = id;
+    else
+        return;
     glBindBuffer(target, id);
 }
 static void g_glDeleteBuffers(GLsizei n, const GLuint *ids) {
-    for (int k = 0; k < n; k++)
+    if (n <= 0 || !ids)
+        return;
+    for (int k = 0; k < n; k++) {
+        if (ids[k] && ids[k] == bound_array_buffer)
+            bound_array_buffer = 0;
+        if (ids[k] && ids[k] == bound_element_buffer)
+            bound_element_buffer = 0;
         for (int i = 0; i < MAX_VBO; i++)
             if (vbo_copy[i].id == ids[k]) {
                 free(vbo_copy[i].data);
                 vbo_copy[i].data = NULL;
                 vbo_copy[i].id = 0;
             }
+    }
     glDeleteBuffers(n, ids);
+}
+static void *g_glMapBuffer(GLenum target, GLenum access) {
+    if (!bound_buffer_for(target))
+        return NULL;
+    return glMapBuffer(target, access);
+}
+static GLboolean g_glUnmapBuffer(GLenum target) {
+    if (!bound_buffer_for(target))
+        return GL_FALSE;
+    return glUnmapBuffer(target);
+}
+static void g_glGetBufferParameteriv(GLenum target, GLenum pname, GLint *params) {
+    if (!bound_buffer_for(target)) {
+        if (params)
+            *params = 0;
+        return;
+    }
+    glGetBufferParameteriv(target, pname, params);
 }
 
 static float *conv_buf[A_N];
@@ -704,11 +749,11 @@ static void g_glScalef(GLfloat x, GLfloat y, GLfloat z) {
 }
 static void g_glScalex(GLfixed x, GLfixed y, GLfixed z) { g_glScalef(x / 65536.0f, y / 65536.0f, z / 65536.0f); }
 static void g_glRotatef(GLfloat a, GLfloat x, GLfloat y, GLfloat z) {
+    float l = sqrtf(x * x + y * y + z * z);
+    if (l == 0.0f || a == 0.0f || !isfinite(a) || !isfinite(l))
+        return;
     if (!palette_mode)
         return glRotatef(a, x, y, z);
-    float l = sqrtf(x * x + y * y + z * z);
-    if (l == 0)
-        return;
     x /= l, y /= l, z /= l;
     float c = cosf(a * 3.14159265f / 180), s_ = sinf(a * 3.14159265f / 180), k = 1 - c;
     const float t[16] = {x * x * k + c,     y * x * k + z * s_, x * z * k - y * s_, 0, x * y * k - z * s_, y * y * k + c,
@@ -873,6 +918,8 @@ static void g_glEnable(GLenum cap) {
         palette_on = 1;
         return;
     }
+    if (cap == GL_VERTEX_ARRAY || cap == GL_NORMAL_ARRAY || cap == GL_COLOR_ARRAY || cap == GL_TEXTURE_COORD_ARRAY)
+        return;
     glEnable(cap);
     chk("glEnable", cap, 0);
 }
@@ -881,6 +928,8 @@ static void g_glDisable(GLenum cap) {
         palette_on = 0;
         return;
     }
+    if (cap == GL_VERTEX_ARRAY || cap == GL_NORMAL_ARRAY || cap == GL_COLOR_ARRAY || cap == GL_TEXTURE_COORD_ARRAY)
+        return;
     glDisable(cap);
     chk("glDisable", cap, 0);
 }
@@ -1137,7 +1186,7 @@ void gles_init(void) {
     // de carpeta o reusa los GXP viejos. Subir el sufijo cada vez que cambien los vglAddSemanticBinding*.
     // sem2: sin hints de COLOR (el shader del auto se reescribe en g_glShaderSource); los GXP de sem1 traen otros
     // bindings y mezclarlos con shaders nuevos desalinea varyings.
-    vglSetShaderCachePath("ux0:data/shader_cache/PSVAUDIRS-sem2");
+    vglSetShaderCachePath("ux0:data/shader_cache/" PORT_SLUG "-sem2");
     vglInitExtended(0, SCR_W, SCR_H, GLES_POOL_MB * 1024 * 1024, options_msaa_mode());
     gles_set_size(fb_w, fb_h);
 }
@@ -1650,7 +1699,7 @@ const import_entry gles_imports[] = {
     F(glResolveMultisampleFramebufferAPPLE, g_glNoop), F(glDiscardFramebufferEXT, g_glNoop), F(glInvalidateFramebuffer, g_glNoop),
     F(glBlitFramebuffer, g_glNoop), // solo lo usan para resolver MSAA: sin MSAA el FBO multisample ya es la pantalla
     F(glBlendColor, g_glNoop), F(glSampleCoverage, g_glNoop), F(glReleaseShaderCompiler, g_glNoop),
-    F(glCompressedTexSubImage2D, g_glCompressedTexSubImage2D), F(glMapBufferOES, glMapBuffer), F(glUnmapBufferOES, glUnmapBuffer),
+    F(glCompressedTexSubImage2D, g_glCompressedTexSubImage2D), F(glMapBufferOES, g_glMapBuffer), F(glUnmapBufferOES, g_glUnmapBuffer),
     D(glCreateShader), F(glShaderSource, g_glShaderSource), F(glCompileShader, g_glCompileShader), D(glDeleteShader), D(glGetShaderiv),
     D(glGetShaderInfoLog), D(glGetShaderSource), D(glCreateProgram), D(glAttachShader), D(glBindAttribLocation),
     F(glLinkProgram, g_glLinkProgram), F(glUseProgram, g_glUseProgram), D(glGetProgramiv), D(glGetProgramInfoLog), F(glValidateProgram, g_glNoop),
@@ -1661,7 +1710,7 @@ const import_entry gles_imports[] = {
     D(glVertexAttrib2f), D(glVertexAttrib3f), D(glVertexAttrib4fv), D(glStencilOpSeparate), D(glStencilFuncSeparate),
     D(glStencilMaskSeparate), D(glBlendEquationSeparate), D(glBlendFuncSeparate), D(glIsProgram),
     D(glGetVertexAttribfv), D(glGetVertexAttribiv),
-    D(glGetBufferParameteriv),
+    F(glGetBufferParameteriv, g_glGetBufferParameteriv),
     F(glColor4x, g_glColor4x), F(glColor4f, g_glColor4f), F(glColor4ub, g_glColor4ub), F(glTexEnvi, g_glTexEnvi),
     F(glTexEnvf, g_glTexEnvf), F(glTexEnvx, g_glTexEnvx), F(glTexEnvxv, g_glTexEnvxv),
     F(glTexParameterx, g_glTexParameterx), F(glTexParameterf, g_glTexParameterf), F(glLightModelx, g_glLightModelx),
