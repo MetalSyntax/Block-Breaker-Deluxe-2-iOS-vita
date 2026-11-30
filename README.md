@@ -34,6 +34,29 @@ An unofficial, native **iOS-to-PS Vita wrapper port** of *Block Breaker Deluxe 2
 
 ---
 
+## 🎨 LiveArea
+
+<table>
+  <tr>
+    <th align="center">Icon (<code>icon0.png</code>)</th>
+    <th align="center">Startup (<code>startup.png</code>)</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="extras/livearea/icon0.png" alt="Block Breaker Deluxe 2 LiveArea Icon" width="128"></td>
+    <td align="center"><img src="extras/livearea/startup.png" alt="Block Breaker Deluxe 2 LiveArea Startup" width="280"></td>
+  </tr>
+  <tr>
+    <th align="center">Background (<code>bg0.png</code>)</th>
+    <th align="center">Banner (<code>pic0.png</code>)</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="extras/livearea/bg0.png" alt="Block Breaker Deluxe 2 LiveArea Background" width="420"></td>
+    <td align="center"><img src="extras/livearea/pic0.png" alt="Block Breaker Deluxe 2 LiveArea Banner" width="420"></td>
+  </tr>
+</table>
+
+---
+
 ## 🎮 Status & Playability
 
 **Status: Playable (beta v0.1)**
